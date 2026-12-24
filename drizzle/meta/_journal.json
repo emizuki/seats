@@ -8,6 +8,13 @@
       "when": 1798132068981,
       "tag": "0000_core",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1798133440130,
+      "tag": "0001_mail_outbox",
+      "breakpoints": true
     }
   ]
 }

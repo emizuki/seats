@@ -1,6 +1,7 @@
 import { and, count, eq, sql } from "drizzle-orm";
 import type { Db, Tx } from "../db/client";
 import { events, registrations } from "../db/schema";
+import { enqueue } from "../mail/outbox";
 import { eventIdPattern, type Failure } from "./events";
 
 export type Signup = { registrationId: string; position: number | null };
@@ -31,6 +32,7 @@ export async function register(db: Db, eventId: string, input: { name: string; e
     if (!entry) return { error: "duplicate" };
     const [queue] = await tx.select({ rank: count() }).from(registrations).where(eq(registrations.eventId, eventId));
     const position = queue.rank > capacity ? queue.rank - capacity : null;
+    await enqueue(tx, entry.id, "receipt", position);
     return { registrationId: String(entry.id), position };
   });
 }
@@ -42,13 +44,20 @@ export async function cancel(db: Db, eventId: string, registrationId: string, pr
     return { error: "unavailable" };
   }
 
-  return withOpenEvent<{ cancelled: true } | Failure>(db, eventId, async tx => {
+  return withOpenEvent<{ cancelled: true } | Failure>(db, eventId, async (tx, capacity) => {
     const [removed] = await tx.delete(registrations).where(and(
       eq(registrations.eventId, eventId),
       eq(registrations.id, BigInt(registrationId)),
       eq(registrations.ownerHash, proof.ownerHash),
     )).returning({ id: registrations.id });
     if (!removed) return { error: "unavailable" };
+
+    // Only the new Nth guest can have crossed from position N+1 into a seat.
+    const [lastSeated] = await tx.select({ id: registrations.id }).from(registrations)
+      .where(eq(registrations.eventId, eventId)).orderBy(registrations.id).offset(capacity - 1).limit(1);
+    if (lastSeated && removed.id < lastSeated.id) {
+      await enqueue(tx, lastSeated.id, "promotion", null);
+    }
     return { cancelled: true };
   });
 }

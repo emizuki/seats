@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { bigint, check, index, integer, pgTable, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
+import { bigint, check, index, integer, pgEnum, pgTable, primaryKey, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
 
 export const events = pgTable("events", {
   id: uuid().defaultRandom().primaryKey(),
@@ -17,4 +17,18 @@ export const registrations = pgTable("registrations", {
 }, t => [
   unique().on(t.eventId, t.email),
   index("registration_order").on(t.eventId, t.id),
+]);
+
+export const mailKind = pgEnum("mail_kind", ["receipt", "promotion"]);
+
+export const mailOutbox = pgTable("mail_outbox", {
+  registrationId: bigint("registration_id", { mode: "bigint" }).notNull()
+    .references(() => registrations.id, { onDelete: "cascade" }),
+  kind: mailKind().notNull(),
+  initialPosition: integer("initial_position"),
+  attempts: integer().notNull().default(0),
+  nextAttemptAt: timestamp("next_attempt_at", { withTimezone: true }).defaultNow(),
+}, t => [
+  primaryKey({ columns: [t.registrationId, t.kind] }),
+  index("mail_due").on(t.nextAttemptAt),
 ]);
