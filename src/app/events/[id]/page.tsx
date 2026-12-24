@@ -37,7 +37,7 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
         <List title="Confirmed" guests={event.confirmed} openEvent={closed ? undefined : id} />
         <List title="Waitlist" guests={event.waiting} openEvent={closed ? undefined : id} />
         {!closed && Object.keys(positions).length > 0 &&
-          <p className="muted">Use this browser to cancel. Clearing its cookies removes your access.</p>}
+          <p className="muted">Keep this browser’s cookies or save your email link. Without either, you can’t cancel.</p>}
       </div>
       {closed ? <div className="panel"><h2>Event started</h2><p>Signups and cancellations have closed.</p></div>
         : <SignupForm eventId={id} full={event.seatsLeft === 0} positions={positions} />}

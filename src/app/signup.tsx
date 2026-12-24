@@ -25,6 +25,6 @@ export function SignupForm({ eventId, full, positions }: Props) {
     <label>Email address<input name="email" type="email" autoComplete="email" required maxLength={254} placeholder="you@example.com" /></label>
     {result && "error" in result && <p className="error" role="alert">{messages[result.error]}</p>}
     <button className="primary" disabled={pending}>{pending ? "Joining…" : full ? "Join waitlist" : "Sign up"} <span aria-hidden="true">→</span></button>
-    <p className="note">{full ? "If a seat opens up, the first person in line gets it automatically." : "Your name will be public. Your email stays private."}</p>
+    <p className="note">{full ? "We’ll email you if you get a seat. The waitlist moves automatically." : "Your name will be public. We’ll email you a private link to manage your registration."}</p>
   </form>;
 }

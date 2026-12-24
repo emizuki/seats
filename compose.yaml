@@ -1,6 +1,6 @@
 x-app: &app
   build: .
-  environment:
+  environment: &runtime
     DATABASE_URL: postgres://seats:seats@db:5432/seats
     SIGNING_KEY_FILE: /keys/management
     APP_ORIGIN: http://localhost:3000
@@ -35,6 +35,20 @@ services:
       init: { condition: service_completed_successfully }
     ports:
       - "127.0.0.1:3000:3000"
+  mailpit:
+    image: axllent/mailpit:v1.32.0
+    ports:
+      - "127.0.0.1:8025:8025"
+  worker:
+    <<: *app
+    depends_on:
+      init: { condition: service_completed_successfully }
+      mailpit: { condition: service_started }
+    environment:
+      <<: *runtime
+      MAIL_TRANSPORT: mailpit
+    command: ["bun", "src/mail/worker.ts"]
+    restart: unless-stopped
 
 volumes:
   data:
