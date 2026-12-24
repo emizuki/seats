@@ -1,7 +1,13 @@
 "use server";
 
+import { randomBytes } from "node:crypto";
+import { revalidatePath } from "next/cache";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { createEvent, type Failure } from "@/events/events";
+import { register, type Signup } from "@/events/registrations";
+import { digestOwner } from "@/events/ownership";
+import { currentOwner, ownerCookie } from "./owner";
 import { db } from "./db";
 
 export async function createEventAction(_: Failure | null, form: FormData): Promise<Failure> {
@@ -12,4 +18,26 @@ export async function createEventAction(_: Failure | null, form: FormData): Prom
   });
   if ("error" in result) return result;
   redirect(`/events/${result.id}`);
+}
+
+export async function signupAction(_: Signup | Failure | null, form: FormData): Promise<Signup | Failure> {
+  const eventId = form.get("eventId");
+  const name = form.get("name");
+  const email = form.get("email");
+  if (typeof eventId !== "string" || typeof name !== "string" || typeof email !== "string") {
+    return { error: "invalid" };
+  }
+
+  const owner = await currentOwner();
+  const secret = owner ? null : randomBytes(32).toString("hex");
+  const result = await register(db, eventId, { name, email }, owner ?? await digestOwner(secret!));
+  if ("error" in result) return result;
+  if (secret) {
+    (await cookies()).set(ownerCookie, secret, {
+      httpOnly: true, sameSite: "lax", path: "/", maxAge: 365 * 86400,
+      secure: (await headers()).get("x-forwarded-proto") === "https",
+    });
+  }
+  revalidatePath(`/events/${eventId}`);
+  return result;
 }

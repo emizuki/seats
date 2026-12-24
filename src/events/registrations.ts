@@ -1,0 +1,36 @@
+import { count, eq, sql } from "drizzle-orm";
+import type { Db, Tx } from "../db/client";
+import { events, registrations } from "../db/schema";
+import { eventIdPattern, type Failure } from "./events";
+
+export type Signup = { registrationId: string; position: number | null };
+
+async function withOpenEvent<T>(db: Db, eventId: string, write: (tx: Tx, capacity: number) => Promise<T>): Promise<T | Failure> {
+  if (!eventIdPattern.test(eventId)) return { error: "unavailable" };
+  return db.transaction(async tx => {
+    const [event] = await tx.select().from(events).where(eq(events.id, eventId)).for("update");
+    if (!event) return { error: "unavailable" } as const;
+    // A lock wait can outlive the cutoff. A new statement sees the preceding writer's commit.
+    const [time] = await tx.execute(sql`select clock_timestamp() >= ${event.startsAt.toISOString()}::timestamptz as closed`);
+    if (time.closed) return { error: "closed" } as const;
+    return write(tx, event.capacity);
+  }, { isolationLevel: "read committed" });
+}
+
+export async function register(db: Db, eventId: string, input: { name: string; email: string }, ownerHash: string): Promise<Signup | Failure> {
+  const name = input.name.trim();
+  const email = input.email.trim().toLowerCase();
+  if (!name || name.length > 80 || name.includes("\0") || email.length > 254 ||
+      !/^[a-z0-9_+%-]+(?:\.[a-z0-9_+%-]+)*@[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+$/.test(email)) {
+    return { error: "invalid" };
+  }
+  return withOpenEvent<Signup | Failure>(db, eventId, async (tx, capacity) => {
+    const [entry] = await tx.insert(registrations).values({ eventId, name, email, ownerHash })
+      .onConflictDoNothing({ target: [registrations.eventId, registrations.email] })
+      .returning({ id: registrations.id });
+    if (!entry) return { error: "duplicate" };
+    const [queue] = await tx.select({ rank: count() }).from(registrations).where(eq(registrations.eventId, eventId));
+    const position = queue.rank > capacity ? queue.rank - capacity : null;
+    return { registrationId: String(entry.id), position };
+  });
+}
