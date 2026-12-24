@@ -32,6 +32,16 @@ test("case variants cannot steal a signup or prevent booking a different event",
   expect(await register(db, await futureEvent(db), guest("Ada"), loser)).toMatchObject({position:null});
 });
 
+test("apostrophes in an email are accepted and kept when checking duplicates", async () => {
+  const id = await futureEvent(db);
+  const guest = { name: "Rory O'Brien", email: "O'Brien@example.test" };
+  expect(await register(db, id, guest, "first")).toMatchObject({ position: null });
+  expect(await register(db, id, { ...guest, email: "o'brien@example.test" }, "second"))
+    .toEqual({ error: "duplicate" });
+  expect(await register(db, id, { ...guest, email: "obrien@example.test" }, "other"))
+    .toMatchObject({ position: 1 });
+});
+
 test("a waiting signup sees a committed last seat", async () => {
   const id = await futureEvent(db);
   const result = await whileLocked(db, id, () => register(db, id, guest("Ben"), "b"), async tx => {

@@ -10,7 +10,7 @@ import { digestOwner } from "@/events/ownership";
 import { currentOwner, ownerCookie } from "./owner";
 import { db } from "./db";
 
-export async function createEventAction(_: Failure | null, form: FormData): Promise<Failure> {
+export async function createEventAction(form: FormData): Promise<Failure> {
   const result = await createEvent(db, {
     title: String(form.get("title") ?? ""),
     startsAt: String(form.get("startsAt") ?? ""),
@@ -20,7 +20,9 @@ export async function createEventAction(_: Failure | null, form: FormData): Prom
   redirect(`/events/${result.id}`);
 }
 
-export async function signupAction(_: Signup | Failure | null, form: FormData): Promise<Signup | Failure> {
+type SignupResult = Signup | (Failure & { submitted?: { name: string; email: string } });
+
+export async function signupAction(_: SignupResult | null, form: FormData): Promise<SignupResult> {
   const eventId = form.get("eventId");
   const name = form.get("name");
   const email = form.get("email");
@@ -31,7 +33,7 @@ export async function signupAction(_: Signup | Failure | null, form: FormData): 
   const owner = await currentOwner();
   const secret = owner ? null : randomBytes(32).toString("hex");
   const result = await register(db, eventId, { name, email }, owner ?? await digestOwner(secret!));
-  if ("error" in result) return result;
+  if ("error" in result) return { ...result, submitted: { name, email } };
   if (secret) {
     (await cookies()).set(ownerCookie, secret, {
       httpOnly: true, sameSite: "lax", path: "/", maxAge: 365 * 86400,

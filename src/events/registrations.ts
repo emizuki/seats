@@ -23,7 +23,8 @@ export async function register(db: Db, eventId: string, input: { name: string; e
   const name = input.name.trim();
   const email = input.email.trim().toLowerCase();
   if (!name || name.length > 80 || name.includes("\0") || email.length > 254 ||
-      !/^[a-z0-9_+%-]+(?:\.[a-z0-9_+%-]+)*@[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+$/.test(email)) {
+      !/^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+$/.test(email) ||
+      email.startsWith(".") || email.includes("..") || email.includes(".@")) {
     return { error: "invalid" };
   }
   return withOpenEvent<Signup | Failure>(db, eventId, async (tx, capacity) => {
