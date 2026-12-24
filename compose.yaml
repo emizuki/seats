@@ -18,7 +18,8 @@ services:
     volumes:
       - data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD", "pg_isready", "-U", "seats"]
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "seats"]
+      start_period: 2m
       interval: 2s
       timeout: 2s
       retries: 15
