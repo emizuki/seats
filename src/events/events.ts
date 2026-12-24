@@ -1,4 +1,4 @@
-import { eq, sql } from "drizzle-orm";
+import { eq, getTableColumns, sql } from "drizzle-orm";
 import type { Db } from "../db/client";
 import { events, registrations } from "../db/schema";
 
@@ -7,7 +7,7 @@ export const eventIdPattern = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/;
 export type EventInput = { title: string; startsAt: string; capacity: number };
 export type Failure = { error: "invalid" | "closed" | "duplicate" | "unavailable" };
 export type Guest = { id: string; name: string; mine: boolean };
-export type View = EventInput & { id: string; seatsLeft: number; confirmed: Guest[]; waiting: Guest[] };
+export type View = EventInput & { id: string; closed: boolean; seatsLeft: number; confirmed: Guest[]; waiting: Guest[] };
 
 export async function createEvent(db: Db, input: EventInput): Promise<{ id: string } | Failure> {
   const title = input.title.trim();
@@ -23,7 +23,10 @@ export async function createEvent(db: Db, input: EventInput): Promise<{ id: stri
 
 export async function readEvent(db: Db, id: string, ownerHash?: string): Promise<View | null> {
   if (!eventIdPattern.test(id)) return null;
-  const [event] = await db.select().from(events).where(eq(events.id, id));
+  const [event] = await db.select({
+    ...getTableColumns(events),
+    closed: sql<boolean>`clock_timestamp() >= ${events.startsAt}`,
+  }).from(events).where(eq(events.id, id));
   if (!event) return null;
   const guests = await db.select({
     id: sql<string>`${registrations.id}::text`,

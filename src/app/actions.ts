@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { createEvent, type Failure } from "@/events/events";
-import { register, type Signup } from "@/events/registrations";
+import { cancel, register, type Signup } from "@/events/registrations";
 import { digestOwner } from "@/events/ownership";
 import { currentOwner, ownerCookie } from "./owner";
 import { db } from "./db";
@@ -40,4 +40,15 @@ export async function signupAction(_: Signup | Failure | null, form: FormData): 
   }
   revalidatePath(`/events/${eventId}`);
   return result;
+}
+
+export async function cancelAction(_: Failure | null, form: FormData): Promise<Failure | null> {
+  const eventId = form.get("eventId");
+  const registrationId = form.get("registrationId");
+  const ownerHash = await currentOwner();
+  if (!ownerHash || typeof eventId !== "string" || typeof registrationId !== "string") return { error: "unavailable" };
+  const result = await cancel(db, eventId, registrationId, { ownerHash });
+  if ("error" in result) return result;
+  revalidatePath(`/events/${eventId}`);
+  return null;
 }

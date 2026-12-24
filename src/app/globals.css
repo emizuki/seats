@@ -67,6 +67,9 @@ time { font-weight: 600; }
 ol { padding: 0; }
 li { padding: 17px 0; border-bottom: 1px solid var(--line); gap: 13px; }
 li strong { overflow-wrap: anywhere; }
+.cancel { margin-left: auto; display: flex; gap: 10px; align-items: center; justify-content: end; flex-wrap: wrap; font-size: 14px; }
+.cancel button { padding: 5px; text-decoration: underline; text-underline-offset: 3px; white-space: nowrap; }
+.cancel .danger, .cancel [role="alert"] { color: #a22a44; }
 .number { color: var(--muted); font-variant-numeric: tabular-nums; min-width: 1.3em; }
 .muted { color: var(--muted); margin-top: 16px; }
 @media (max-width: 960px) {
@@ -93,7 +96,8 @@ li strong { overflow-wrap: anywhere; }
   .event-head .stub { display: flex; gap: 7px; align-items: center; border-left: none; border-top: 2px dashed #8672bd; padding: 12px 24px; }
   .stub b { font-size: 26px; }
   .event-body .panel { grid-row: 1; }
-  li { gap: 6px; }
+  li { gap: 6px; flex-wrap: wrap; }
+  li strong { max-width: 65%; }
 }
 @media (max-width: 430px) {
   .row { display: block; }

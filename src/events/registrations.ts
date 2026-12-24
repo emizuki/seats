@@ -1,4 +1,4 @@
-import { count, eq, sql } from "drizzle-orm";
+import { and, count, eq, sql } from "drizzle-orm";
 import type { Db, Tx } from "../db/client";
 import { events, registrations } from "../db/schema";
 import { eventIdPattern, type Failure } from "./events";
@@ -32,5 +32,23 @@ export async function register(db: Db, eventId: string, input: { name: string; e
     const [queue] = await tx.select({ rank: count() }).from(registrations).where(eq(registrations.eventId, eventId));
     const position = queue.rank > capacity ? queue.rank - capacity : null;
     return { registrationId: String(entry.id), position };
+  });
+}
+
+export type Proof = { ownerHash: string };
+
+export async function cancel(db: Db, eventId: string, registrationId: string, proof: Proof): Promise<{ cancelled: true } | Failure> {
+  if (!/^[1-9]\d{0,18}$/.test(registrationId) || BigInt(registrationId) > 9223372036854775807n) {
+    return { error: "unavailable" };
+  }
+
+  return withOpenEvent<{ cancelled: true } | Failure>(db, eventId, async tx => {
+    const [removed] = await tx.delete(registrations).where(and(
+      eq(registrations.eventId, eventId),
+      eq(registrations.id, BigInt(registrationId)),
+      eq(registrations.ownerHash, proof.ownerHash),
+    )).returning({ id: registrations.id });
+    if (!removed) return { error: "unavailable" };
+    return { cancelled: true };
   });
 }
