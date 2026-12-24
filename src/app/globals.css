@@ -72,6 +72,10 @@ li strong { overflow-wrap: anywhere; }
 .cancel .danger, .cancel [role="alert"] { color: #a22a44; }
 .number { color: var(--muted); font-variant-numeric: tabular-nums; min-width: 1.3em; }
 .muted { color: var(--muted); margin-top: 16px; }
+.management { max-width: 540px; margin: auto; overflow-wrap: anywhere; }
+.management h1 { font-size: 40px; margin-block: 15px 28px; }
+.management h2 { font-size: 22px; }
+.management a { display: block; margin-top: 22px; text-align: center; }
 @media (max-width: 960px) {
   .home, .event-body { grid-template-columns: 1fr 1fr; gap: 30px; }
   .wrap { width: 92%; }

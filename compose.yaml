@@ -2,6 +2,10 @@ x-app: &app
   build: .
   environment:
     DATABASE_URL: postgres://seats:seats@db:5432/seats
+    SIGNING_KEY_FILE: /keys/management
+    APP_ORIGIN: http://localhost:3000
+  volumes:
+    - keys:/keys:ro
 
 services:
   db:
@@ -20,6 +24,8 @@ services:
       retries: 15
   init:
     <<: *app
+    volumes:
+      - keys:/keys
     depends_on:
       db: { condition: service_healthy }
     command: ["bun", "src/db/init.ts"]
@@ -32,3 +38,4 @@ services:
 
 volumes:
   data:
+  keys:

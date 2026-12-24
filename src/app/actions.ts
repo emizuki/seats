@@ -45,10 +45,14 @@ export async function signupAction(_: Signup | Failure | null, form: FormData): 
 export async function cancelAction(_: Failure | null, form: FormData): Promise<Failure | null> {
   const eventId = form.get("eventId");
   const registrationId = form.get("registrationId");
-  const ownerHash = await currentOwner();
-  if (!ownerHash || typeof eventId !== "string" || typeof registrationId !== "string") return { error: "unavailable" };
-  const result = await cancel(db, eventId, registrationId, { ownerHash });
+  const signature = form.get("signature");
+  if (typeof eventId !== "string" || typeof registrationId !== "string") return { error: "unavailable" };
+  const ownerHash = signature === null ? await currentOwner() : undefined;
+  const proof = ownerHash ? { ownerHash } : typeof signature === "string" ? { signature } : null;
+  if (!proof) return { error: "unavailable" };
+  const result = await cancel(db, eventId, registrationId, proof);
   if ("error" in result) return result;
   revalidatePath(`/events/${eventId}`);
+  if ("signature" in proof) redirect(`/events/${eventId}`);
   return null;
 }

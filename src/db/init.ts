@@ -1,7 +1,12 @@
+import { randomBytes } from "node:crypto";
+import { existsSync, writeFileSync } from "node:fs";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
 import { demoId } from "../events/events";
 import { connect } from "./client";
 import { events, registrations } from "./schema";
+
+const keyPath = process.env.SIGNING_KEY_FILE!;
+if (!existsSync(keyPath)) writeFileSync(keyPath, randomBytes(32), { flag: "wx", mode: 0o600 });
 
 const db = connect(process.env.DATABASE_URL!);
 try {

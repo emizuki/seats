@@ -2,6 +2,7 @@ import { and, count, eq, sql } from "drizzle-orm";
 import type { Db, Tx } from "../db/client";
 import { events, registrations } from "../db/schema";
 import { enqueue } from "../mail/outbox";
+import { verifyLink } from "./links";
 import { eventIdPattern, type Failure } from "./events";
 
 export type Signup = { registrationId: string; position: number | null };
@@ -37,18 +38,21 @@ export async function register(db: Db, eventId: string, input: { name: string; e
   });
 }
 
-export type Proof = { ownerHash: string };
+export type Proof = { ownerHash: string } | { signature: string };
 
 export async function cancel(db: Db, eventId: string, registrationId: string, proof: Proof): Promise<{ cancelled: true } | Failure> {
   if (!/^[1-9]\d{0,18}$/.test(registrationId) || BigInt(registrationId) > 9223372036854775807n) {
     return { error: "unavailable" };
   }
 
+  if ("signature" in proof && !await verifyLink(eventId, registrationId, proof.signature)) {
+    return { error: "unavailable" };
+  }
   return withOpenEvent<{ cancelled: true } | Failure>(db, eventId, async (tx, capacity) => {
     const [removed] = await tx.delete(registrations).where(and(
       eq(registrations.eventId, eventId),
       eq(registrations.id, BigInt(registrationId)),
-      eq(registrations.ownerHash, proof.ownerHash),
+      "ownerHash" in proof ? eq(registrations.ownerHash, proof.ownerHash) : undefined,
     )).returning({ id: registrations.id });
     if (!removed) return { error: "unavailable" };
 
